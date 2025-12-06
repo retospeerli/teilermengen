@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Teilermengen bis 256</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI";
+      background: #f3f4f6;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .app {
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      padding: 2rem 2.5rem;
+      max-width: 700px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    h1 {
+      margin-top: 0;
+      text-align: center;
+      font-size: 1.4rem;
+    }
+    .subtitle {
+      text-align: center;
+      color: #4b5563;
+      margin-bottom: 0.8rem;
+      font-size: 0.9rem;
+    }
+    .number-display {
+      text-align: center;
+      font-size: 2.6rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .hint {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #6b7280;
+      margin-bottom: 0.8rem;
+    }
+
+    .factors-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem;
+      margin-bottom: 0.4rem;
+      max-width: 600px;
+      margin-inline: auto;
+    }
+
+    .fixed-factor {
+      font-size: 1.3rem;
+      font-weight: 700;
+      align-self: center;
+      color: #111827;
+    }
+
+    .factor-input {
+      width: 2.4rem;
+      height: 2.4rem;
+      border-radius: 10px;
+      border: 2px solid #d1d5db;
+      font-size: 1.1rem;
+      text-align: center;
+      background: #f9fafb;
+    }
+    .factor-input.correct {
+      border-color: #16a34a;
+      background: #dcfce7;
+    }
+    .factor-input.incorrect {
+      border-color: #b91c1c;
+      background: #fee2e2;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      margin-top: 0.6rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .btn {
+      padding: 0.45rem 1.1rem;
+      border-radius: 999px;
+      background: #f9fafb;
+      border: 1px solid #d1d5db;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .btn.primary {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .progress {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #4b5563;
+      margin-top: 0.3rem;
+    }
+
+    .feedback {
+      text-align: center;
+      margin-top: 0.4rem;
+      min-height: 1.2rem;
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+    .feedback.ok { color: #15803d; }
+    .feedback.error { color: #b91c1c; }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <h1>Teilermengen</h1>
+  <div class="subtitle">
+    Finde alle <strong>Teiler</strong> der Zahl bis 256. Die Reihenfolge ist egal.
+  </div>
+
+  <div class="number-display" id="current-number"></div>
+  <div class="hint">
+    Die <strong>1</strong> ist bereits vorgegeben. Schreibe alle weiteren Teiler (ohne 1) in die Felder.  
+    Nicht benötigte Felder bleiben leer.
+  </div>
+
+  <div class="factors-row" id="factors-row"></div>
+
+  <div class="control-row">
+    <button class="btn primary" id="check-btn">Prüfen</button>
+    <button class="btn" id="next-btn">Neue Zahl</button>
+    <button class="btn hidden" id="finish-btn">Aufgabe beenden</button>
+  </div>
+
+  <div class="progress" id="progress"></div>
+  <div class="feedback" id="feedback"></div>
+</div>
+
+<script>
+  const MIN_NUMBER = 2;
+  const MAX_NUMBER = 256;
+  const INPUT_FIELDS = 20; // immer 20 Eingabefelder
+  const REQUIRED_CORRECT = 10;
+
+  let currentNumber = 0;
+  let divisorList = [];
+  let requiredDivisors = [];
+  let solvedCount = 0;
+
+  const numberEl = document.getElementById('current-number');
+  const factorsRowEl = document.getElementById('factors-row');
+  const feedbackEl = document.getElementById('feedback');
+  const progressEl = document.getElementById('progress');
+
+  const checkBtn = document.getElementById('check-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const finishBtn = document.getElementById('finish-btn');
+
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function getDivisors(n) {
+    const res = [];
+    for (let d = 1; d <= n; d++) {
+      if (n % d === 0) res.push(d);
+    }
+    return res;
+  }
+
+  function generateNumber() {
+    return randomInt(MIN_NUMBER, MAX_NUMBER);
+  }
+
+  function buildInputs() {
+    factorsRowEl.innerHTML = '';
+
+    const oneSpan = document.createElement('span');
+    oneSpan.className = 'fixed-factor';
+    oneSpan.textContent = '1';
+    factorsRowEl.appendChild(oneSpan);
+
+    for (let i = 0; i < INPUT_FIELDS; i++) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'factor-input';
+      input.dataset.index = i;
+      factorsRowEl.appendChild(input);
+    }
+  }
+
+  function resetInputs() {
+    factorsRowEl.querySelectorAll('.factor-input').forEach(inp => {
+      inp.value = '';
+      inp.classList.remove('correct', 'incorrect');
+    });
+    feedbackEl.textContent = '';
+    feedbackEl.className = 'feedback';
+  }
+
+  function updateProgress() {
+    progressEl.textContent =
+      `Korrekte Aufgaben: ${solvedCount} / ${REQUIRED_CORRECT}`;
+  }
+
+  function newTask() {
+    currentNumber = generateNumber();
+    divisorList = getDivisors(currentNumber);
+    requiredDivisors = divisorList.filter(d => d !== 1);
+
+    numberEl.textContent = currentNumber;
+    buildInputs();
+    resetInputs();
+  }
+
+  function checkSolution() {
+    const inputs = Array.from(factorsRowEl.querySelectorAll('.factor-input'));
+    let ok = true;
+
+    const expected = new Set(requiredDivisors);
+    const seen = new Set();
+    const entered = [];
+
+    inputs.forEach(inp => {
+      inp.classList.remove('correct', 'incorrect');
+      const raw = inp.value.trim();
+      if (raw === '') return; // leeres Feld ist neutral
+
+      const val = parseInt(raw, 10);
+      if (isNaN(val) || val < 1 || val > currentNumber || currentNumber % val !== 0) {
+        inp.classList.add('incorrect'); ok=false; return;
+      }
+      if (val === 1) {
+        inp.classList.add('incorrect'); ok=false; return;
+      }
+      if (!expected.has(val)) {
+        inp.classList.add('incorrect'); ok=false; return;
+      }
+      if (seen.has(val)) {
+        inp.classList.add('incorrect'); ok=false; return;
+      }
+
+      seen.add(val);
+      inp.classList.add('correct');
+      entered.push(val);
+    });
+
+    // fehlen Teiler?
+    if (entered.length !== expected.size) ok=false;
+    expected.forEach(v => { if (!seen.has(v)) ok=false; });
+
+    if (ok) {
+      feedbackEl.textContent = 'Super! Alle Teiler korrekt. 🎉';
+      feedbackEl.className = 'feedback ok';
+      solvedCount++;
+      updateProgress();
+      if (solvedCount >= REQUIRED_CORRECT) finishBtn.classList.remove('hidden');
+    } else {
+      feedbackEl.textContent = 'Noch nicht ganz richtig — prüfe deine Eingaben!';
+      feedbackEl.className = 'feedback error';
+    }
+  }
+
+  function finishExercise() {
+    feedbackEl.textContent = 'Aufgabe erledigt ✔️';
+    feedbackEl.className = 'feedback ok';
+
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          { type:'lv_task_done', status:'completed', solved:solvedCount },
+          '*'
+        );
+      }
+    } catch(e) {}
+  }
+
+  checkBtn.addEventListener('click', checkSolution);
+  nextBtn.addEventListener('click', newTask);
+  finishBtn.addEventListener('click', finishExercise);
+
+  updateProgress();
+  newTask();
+</script>
+</body>
+</html>
